@@ -98,3 +98,18 @@ if main_java.exists():
         webView.getSettings().setBlockNetworkLoads(false);
         webView.getSettings().setBlockNetworkImage(false);''')
     main_java.write_text(j,encoding='utf-8')
+
+
+# Remove any leftover CDN references after switching the map to the OSM embed.
+html_text=html.read_text(encoding='utf-8')
+html_text=re.sub(r'<link\b[^>]*leaflet[^>]*>\s*','',html_text,flags=re.I)
+html_text=re.sub(r'<script\b[^>]*leaflet[^>]*>\s*</script>\s*','',html_text,flags=re.I)
+html.write_text(html_text,encoding='utf-8')
+
+# Give this build a distinct package name so it can coexist with the previous APK.
+gradle_text=build.read_text(encoding='utf-8')
+gradle_text=re.sub(r'applicationId\s+["\']([^"\']+)["\']',
+                   lambda m: 'applicationId "'+m.group(1)+'.v2"',gradle_text,count=1)
+gradle_text=re.sub(r'versionCode\s+\d+','versionCode 3',gradle_text,count=1)
+gradle_text=re.sub(r'versionName\s+["\'][^"\']+["\']','versionName "1.1.2"',gradle_text,count=1)
+build.write_text(gradle_text,encoding='utf-8')
