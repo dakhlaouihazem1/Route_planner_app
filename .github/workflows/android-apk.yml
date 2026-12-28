@@ -1,10 +1,12 @@
-name: Build Android APK
+name: Build Civil Road Safety Android APK
 
 on:
   workflow_dispatch:
   push:
+    branches: [ civil-road-safety-v2 ]
     paths:
       - 'project.zip'
+      - 'civil-v2.html.gz'
       - '.github/workflows/android-apk.yml'
 
 jobs:
@@ -23,21 +25,52 @@ jobs:
         with:
           packages: platform-tools
 
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Extract project
+      - name: Prepare independent v2 Android project
         run: |
           unzip -q project.zip -d source
           PROJECT_DIR=$(find source -name build.gradle -not -path '*/app/*' -printf '%h\n' | head -n 1)
+          test -n "$PROJECT_DIR"
+          gzip -dc civil-v2.html.gz > "$PROJECT_DIR/app/src/main/assets/index.html"
+          python3 - "$PROJECT_DIR" <<'PY'
+          import re, sys
+          from pathlib import Path
+          root=Path(sys.argv[1])
+          gradle=root/'app/build.gradle'
+          s=gradle.read_text()
+          s=re.sub(r"applicationId\s+['\"][^'\"]+['\"]", "applicationId 'com.example.routeplanner.civilv2'", s)
+          s=re.sub(r"versionCode\s+\d+", "versionCode 20", s)
+          s=re.sub(r"versionName\s+['\"][^'\"]+['\"]", "versionName '2.0.0'", s)
+          gradle.write_text(s)
+          manifest=root/'app/src/main/AndroidManifest.xml'
+          m=manifest.read_text().replace('منصة تقييم سلامة الطرق','منصة تحليل سلامة الطرق المدنية 2.0')
+          manifest.write_text(m)
+          html=(root/'app/src/main/assets/index.html').read_text(encoding='utf-8')
+          scripts=re.findall(r'<script[^>]*>(.*?)</script>', html, re.S)
+          assert scripts, 'No JavaScript found in app HTML'
+          Path('/tmp/civil-v2.js').write_text(scripts[-1],encoding='utf-8')
+          required=['searchFrom','searchTo','pickFrom','pickTo','analyze','fetchRoadData','render']
+          missing=[x for x in required if x not in html]
+          assert not missing, f'Missing required UI features: {missing}'
+          print('Prepared',root,'HTML bytes',len(html.encode()))
+          PY
+          node --check /tmp/civil-v2.js
           echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
 
-      - name: Build APK
-        run: gradle -p "$PROJECT_DIR" :app:assembleDebug
+      - name: Build Android APK
+        run: gradle -p "$PROJECT_DIR" :app:assembleDebug --no-daemon
+
+      - name: Rename APK
+        run: |
+          mkdir -p build-output
+          cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" build-output/CivilRoadSafety-v2.apk
+          ls -lh build-output/CivilRoadSafety-v2.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: route-planner-apk
-          path: source/**/app/build/outputs/apk/debug/app-debug.apk
+          name: civil-road-safety-v2-apk
+          path: build-output/CivilRoadSafety-v2.apk
+          if-no-files-found: error
