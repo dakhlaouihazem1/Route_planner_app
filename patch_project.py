@@ -53,3 +53,18 @@ if main_java.exists():
     j=main_java.read_text(encoding='utf-8')
     j=j.replace('webView.getSettings().setDomStorageEnabled(true);','webView.getSettings().setDomStorageEnabled(true);\n        webView.getSettings().setUserAgentString(webView.getSettings().getUserAgentString() + " RoadSafetyDemo/1.1");')
     main_java.write_text(j,encoding='utf-8')
+
+import re
+gradle_text=build.read_text(encoding='utf-8')
+match=re.search(r'applicationId\s+["\']([^"\']+)["\']',gradle_text)
+if match:
+    new_id=match.group(1)+'.osmprototype'
+    gradle_text=gradle_text[:match.start(1)]+new_id+gradle_text[match.end(1):]
+else:
+    ns=re.search(r'namespace\s+["\']([^"\']+)["\']',gradle_text)
+    old_manifest=manifest.read_text(encoding='utf-8')
+    mp=re.search(r'package=["\']([^"\']+)["\']',old_manifest)
+    base=(ns.group(1) if ns else (mp.group(1) if mp else 'org.example.roadsafety'))
+    new_id=base+'.osmprototype'
+    gradle_text=re.sub(r'(defaultConfig\s*\{)',r'\1\n        applicationId "'+new_id+r'"',gradle_text,count=1)
+build.write_text(gradle_text,encoding='utf-8')
