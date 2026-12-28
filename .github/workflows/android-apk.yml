@@ -74,3 +74,5 @@ jobs:
           name: civil-road-safety-v2-apk
           path: build-output/CivilRoadSafety-v2.apk
           if-no-files-found: error
+
+# map-loader-fix rebuild
