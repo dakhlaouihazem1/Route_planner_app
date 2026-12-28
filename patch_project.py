@@ -113,3 +113,9 @@ gradle_text=re.sub(r'applicationId\s+["\']([^"\']+)["\']',
 gradle_text=re.sub(r'versionCode\s+\d+','versionCode 3',gradle_text,count=1)
 gradle_text=re.sub(r'versionName\s+["\'][^"\']+["\']','versionName "1.1.2"',gradle_text,count=1)
 build.write_text(gradle_text,encoding='utf-8')
+
+
+# Repair the CSV newline literal: Python must not turn the JS "\n" into a real line break.
+html_text=html.read_text(encoding='utf-8')
+html_text=html_text.replace('.join("'+chr(10)+'")','.join(String.fromCharCode(10))')
+html.write_text(html_text,encoding='utf-8')
