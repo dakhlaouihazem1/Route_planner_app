@@ -68,3 +68,33 @@ else:
     new_id=base+'.osmprototype'
     gradle_text=re.sub(r'(defaultConfig\s*\{)',r'\1\n        applicationId "'+new_id+r'"',gradle_text,count=1)
 build.write_text(gradle_text,encoding='utf-8')
+
+
+# Reliability update: avoid external Leaflet JavaScript and make navigation explicit.
+html_text=html.read_text(encoding='utf-8')
+html_text=html_text.replace('<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>','')
+html_text=html_text.replace('<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>','')
+html_text=re.sub(r'<div id="map" style="height:300px;border:1px solid var\(--line\);border-radius:6px;overflow:hidden;background:var\(--soft\)"></div>',
+'''<iframe id="mapFrame" title="خريطة OpenStreetMap لتونس" src="https://www.openstreetmap.org/export/embed.html?bbox=8.8%2C33.0%2C12.0%2C37.6&layer=mapnik&marker=35.8%2C10.2" style="width:100%;height:300px;border:1px solid var(--line);border-radius:6px;background:var(--soft)" loading="eager" referrerpolicy="strict-origin-when-cross-origin"></iframe>''',html_text)
+html_text=html_text.replace('<section>\n<h2>1. أوزان عوامل الخطورة (S)</h2>','<section id="weights">\n<h2>1. أوزان عوامل الخطورة (S)</h2>')
+html_text=html_text.replace('<section>\n<h2>2. أولويات المقارنة (أوزان الكلفة C)</h2>','<section id="priorities">\n<h2>2. أولويات المقارنة (أوزان الكلفة C)</h2>')
+html_text=html_text.replace('<section>\n<h2>3. الطرق ومقاطعها</h2>','<section id="routes">\n<h2>3. الطرق ومقاطعها</h2>')
+html_text=html_text.replace('<div id="wbox"></div>','<div id="wbox"></div><div class="pre"><button type="button" data-go="priorities" class="p">التالي: الأولويات</button></div>')
+html_text=html_text.replace('<div id="cbox"></div>','<div id="cbox"></div><div class="pre"><button type="button" data-go="routes" class="p">التالي: الطرق والمقاطع</button></div>')
+html_text=html_text.replace('<button class="p" data-a="addr">إضافة مسلك</button><button data-a="reset">استرجاع المثال</button>','<button class="p" data-a="addr">إضافة طريق</button><button data-a="reset">استرجاع المثال</button><div class="pre"><button type="button" data-go="res" class="p">عرض النتائج والحساب</button></div>')
+html_text=html_text.replace('<div class="pre"><button class="p" data-a="save">حفظ البيانات</button>','<div class="pre"><button type="button" data-go="weights">ابدأ تقييم الأوزان</button><button class="p" data-a="save">حفظ البيانات</button>')
+html_text=html_text.replace('function initMap(){if(!window.L){$("#map").textContent="تعذر تحميل الخريطة؛ تحقق من الاتصال بالإنترنت.";return}const map=L.map("map").setView([35.8,10.2],7);L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; <a href=\\"https://www.openstreetmap.org/copyright\\">OpenStreetMap contributors</a>"}).addTo(map);const demoPoints=[[36.8065,10.1815,"نقطة عرض تجريبية — تونس"],[35.8256,10.63699,"نقطة عرض تجريبية — سوسة"],[35.6781,10.0963,"نقطة عرض تجريبية — القيروان"]];demoPoints.forEach((p,i)=>L.circleMarker([p[0],p[1]],{radius:8,color:i===0?"#287a49":"#b47a18",fillOpacity:.75}).addTo(map).bindPopup(p[2]+"<br>بيانات افتراضية فقط"));}',
+'function initMap(){/* الخريطة محمّلة داخل إطار OpenStreetMap لتفادي الاعتماد على مكتبات خارجية */}')
+html_text=html_text.replace('loadState();drawW();drawC();drawR();calc();initMap();','''loadState();drawW();drawC();drawR();calc();
+document.addEventListener("click",e=>{const b=e.target.closest("button[data-go]");if(b){const target=document.getElementById(b.dataset.go);if(target)target.scrollIntoView({behavior:"smooth",block:"start"});}});
+document.addEventListener("change",e=>{if(e.target.matches('input[type="range"],input[type="number"],input[type="text"]'))calc();});''')
+html.write_text(html_text,encoding='utf-8')
+
+# Explicitly allow HTTPS content and network images in Android WebView.
+if main_java.exists():
+    j=main_java.read_text(encoding='utf-8')
+    j=j.replace('webView.getSettings().setDomStorageEnabled(true);','''webView.getSettings().setDomStorageEnabled(true);
+        webView.getSettings().setLoadsImagesAutomatically(true);
+        webView.getSettings().setBlockNetworkLoads(false);
+        webView.getSettings().setBlockNetworkImage(false);''')
+    main_java.write_text(j,encoding='utf-8')
