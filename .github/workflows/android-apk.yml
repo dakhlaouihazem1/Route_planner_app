@@ -3,8 +3,10 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
+    branches: [ free-osm-prototype ]
     paths:
       - 'project.zip'
+      - 'patch_project.py'
       - '.github/workflows/android-apk.yml'
 
 jobs:
@@ -23,15 +25,15 @@ jobs:
         with:
           packages: platform-tools
 
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Extract project
+      - name: Extract project and apply free map update
         run: |
           unzip -q project.zip -d source
-          PROJECT_DIR=$(find source -name build.gradle -not -path '*/app/*' -printf '%h\n' | head -n 1)
+          PROJECT_DIR=$(find source -name build.gradle -not -path '*/app/*' -printf '%h\\n' | head -n 1)
+          python3 patch_project.py "$PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
 
       - name: Build APK
@@ -39,5 +41,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: route-planner-apk
+          name: route-planner-apk-osm
           path: source/**/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
