@@ -47,3 +47,9 @@ build=root/'app/build.gradle'; b=build.read_text().replace('versionCode 1','vers
 - نموذج بحثي عام لسلامة الطرق، وليس أداة لتخطيط تحركات أو عمليات ميدانية.
 - يجب الالتزام بسياسة خوادم OpenStreetMap وإظهار نسب المصدر.
 ''',encoding='utf-8')
+
+main_java=root/'app/src/main/java/com/example/routeplanner/MainActivity.java'
+if main_java.exists():
+    j=main_java.read_text(encoding='utf-8')
+    j=j.replace('webView.getSettings().setDomStorageEnabled(true);','webView.getSettings().setDomStorageEnabled(true);\n        webView.getSettings().setUserAgentString(webView.getSettings().getUserAgentString() + " RoadSafetyDemo/1.1");')
+    main_java.write_text(j,encoding='utf-8')
